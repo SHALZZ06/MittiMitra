@@ -13,6 +13,7 @@ Get a free Gemini API key at https://aistudio.google.com/apikey
 import io
 import json
 import math
+import pandas as pd
 
 import streamlit as st
 from PIL import Image
@@ -46,8 +47,34 @@ CROPS = {
             ("पहली सिंचाई पर", "बचा हुआ आधा यूरिया", 0.5),
         ],
     },
+"Maize (मक्का)": {
+        "hindi": "मक्का", "N": 120, "P": 60, "K": 40,
+        "timing": [
+            ("बुवाई के समय", "सारा DAP, सारा पोटाश और आधा यूरिया", 0.5),
+            ("लगभग 30 दिन पर", "एक चौथाई यूरिया", 0.25),
+            ("फूल आने से पहले (लगभग 50 दिन)", "बचा हुआ एक चौथाई यूरिया", 0.25),
+        ],
+    },
+    "Potato (आलू)": {
+        "hindi": "आलू", "N": 150, "P": 60, "K": 100,
+        "timing": [
+            ("बुवाई के समय", "सारा DAP, सारा पोटाश और आधा यूरिया", 0.5),
+            ("मिट्टी चढ़ाते समय (लगभग 25 दिन)", "बचा हुआ आधा यूरिया", 0.5),
+        ],
+    },
+    "Chickpea (चना)": {
+        "hindi": "चना", "N": 20, "P": 40, "K": 20,
+        "timing": [
+            ("बुवाई के समय", "सारा DAP और सारा पोटाश", 1.0),
+        ],
+    },
+    "Soybean (सोयाबीन)": {
+        "hindi": "सोयाबीन", "N": 30, "P": 60, "K": 40,
+        "timing": [
+            ("बुवाई के समय", "सारा DAP, सारा पोटाश और सारा यूरिया", 1.0),
+        ],
+    },
 }
-
 # Soil test rating thresholds (common Indian ranges, kg/ha)
 RANGES = {"N": (280, 560), "P": (23, 56), "K": (118, 280)}
 FACTOR = {"Low": 1.25, "Medium": 1.0, "High": 0.75}
@@ -194,6 +221,10 @@ def hindi_message(res: dict, crop_key: str, acres: float) -> str:
 
 def speak(text: str) -> bytes:
     from gtts import gTTS
+   expect ImportError:
+    import subprocess, sys
+    subprocess.check_call([sys.executable,"-m","pip","install","gTTs"])
+    from gtts import gTTs
 
     buf = io.BytesIO()
     gTTS(text=text, lang="hi").write_to_fp(buf)
@@ -269,6 +300,24 @@ if soil:
                  f"Phosphorus **{r['P']}**, Potash **{r['K']}**")
         st.table(res["rows"])
         st.metric("Estimated total cost", f"₹{res['total']:,}")
+          # Graphic 1: nutrient level bars
+        st.write("**Your soil vs healthy level**")
+        for n, name in [("N", "Nitrogen"), ("P", "Phosphorus"), ("K", "Potash")]:
+            high = RANGES[n][1]
+            val = soil.get(n) or 0
+            st.write(f"{name}: {val:g} kg/ha ({r[n]})")
+            st.progress(min(val / high, 1.0))
+
+        # Graphic 2: where the money goes
+        st.write("**Cost by fertilizer (₹)**")
+        df = pd.DataFrame(res["rows"]).set_index("Fertilizer")
+        st.bar_chart(df["Cost ₹"])
+
+        # Graphic 3: micronutrients vs minimum needed
+        crit = {"S": 10, "Zn": 0.6, "B": 0.5, "Fe": 4.5, "Cu": 0.2, "Mn": 2.0}
+        pct = {k: round((soil.get(k) or 0) / v * 100) for k, v in crit.items()}
+        st.write("**Micronutrients (% of minimum needed; below 100 means low)**")
+        st.bar_chart(pd.Series(pct))
 
         for x in res["extras"]:
             st.warning(x)
