@@ -1,4 +1,57 @@
 """
+# ===== MittiMitra add-on: read aloud, no balloons, cleaner look =====
+import io
+import re
+
+import streamlit as st
+from gtts import gTTS
+
+# Turns off balloons and snow everywhere in the app
+st.balloons = lambda *args, **kwargs: None
+st.snow = lambda *args, **kwargs: None
+
+VOICES = {
+    "English": "en", "हिन्दी": "hi", "मराठी": "mr", "বাংলা": "bn",
+    "தமிழ்": "ta", "తెలుగు": "te", "ગુજરાતી": "gu", "ಕನ್ನಡ": "kn",
+    "മലയാളം": "ml", "ਪੰਜਾਬੀ": "pa",
+}
+
+
+@st.cache_data(show_spinner=False, max_entries=100)
+def make_audio(text, lang):
+    buffer = io.BytesIO()
+    gTTS(text=text, lang=lang).write_to_fp(buffer)
+    return buffer.getvalue()
+
+
+def read_aloud(text, language="English"):
+    """Shows an audio player for the text. The text must already be in that language."""
+    clean = re.sub(r"<[^>]+>|[*_#`>|]", " ", str(text))
+    clean = re.sub(r"[ \t]+", " ", clean).strip()
+    if not clean:
+        return
+    try:
+        with st.spinner("Preparing audio..."):
+            audio = make_audio(clean, VOICES.get(language, "en"))
+    except Exception:
+        st.info("Audio is not available right now. Please try again in a moment.")
+        return
+    st.caption("🔊 Listen")
+    st.audio(audio, format="audio/mp3")
+
+
+def clean_style():
+    st.markdown(
+        """
+        <style>
+        footer {visibility: hidden;}
+        .block-container {max-width: 760px; padding-top: 3.5rem;}
+        .stButton > button {width: 100%; border-radius: 10px; min-height: 3rem;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+# ===== end of add-on =====
 Mitti Mitra - Soil Health Card AI Advisor (Kisan Diwas Ideathon prototype)
 
 Flow: photo of Soil Health Card -> AI reads values -> farmer picks crop + area
